@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вебдошка Note</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #85b565;
+            transition: background-color 0.3s ease;
+        }
+
+        #board-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Top Left Badge: Note */
+        .top-left-badge {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 16px;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            z-index: 10;
+        }
+
+        /* Top Right Badge: Clock */
+        .top-right-clock {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 18px;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            font-size: 22px;
+            font-weight: 700;
+            color: #333;
+            letter-spacing: 1px;
+            z-index: 10;
+        }
+
+        /* Bottom Toolbars Container */
+        .toolbar-bottom-left {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px;
+            border-radius: 14px;
+            display: flex;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+            z-index: 10;
+            align-items: center;
+        }
+
+        .toolbar-bottom-center {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 12px;
+            border-radius: 14px;
+            display: flex;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+            z-index: 10;
+            align-items: center;
+        }
+
+        .toolbar-bottom-right {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px;
+            border-radius: 14px;
+            display: flex;
+            gap: 8px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+            z-index: 10;
+            align-items: center;
+        }
+
+        .tool-btn {
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 22px;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .tool-btn:hover {
+            background: rgba(0, 0, 0, 0.08);
+        }
+
+        .tool-btn.active {
+            background: #d0e1fd;
+            transform: scale(1.05);
+        }
+
+        .separator {
+            width: 1px;
+            height: 24px;
+            background: #ccc;
+            margin: 0 4px;
+        }
+
+        /* Color Picker & Size Panel */
+        .panel-popup {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 12px 16px;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            display: none;
+            gap: 12px;
+            z-index: 20;
+            align-items: center;
+        }
+
+        .panel-popup.show {
+            display: flex;
+        }
+
+        .color-circle {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.1s;
+        }
+
+        .color-circle:hover {
+            transform: scale(1.1);
+        }
+
+        .color-circle.selected {
+            border-color: #333;
+        }
+
+        .page-indicator {
+            font-weight: 600;
+            font-size: 16px;
+            padding: 0 4px;
+            color: #444;
+            min-width: 24px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="board-container">
+        <!-- Верхній лівий бейдж (Note з блокнотом) -->
+        <div class="top-left-badge">
+            <span>📒</span>
+            <span>Note</span>
+        </div>
+
+        <!-- Верхній правий годинник -->
+        <div class="top-right-clock" id="clock">14:35</div>
+
+        <!-- Полотно для малювання -->
+        <div style="position: absolute; width:100%; height:100%; background: inherit;" id="bg-layer">
+            <canvas id="paintCanvas"></canvas>
+        </div>
+
+        <!-- Спливаюча панель налаштувань кольору та розміру -->
+        <div class="panel-popup" id="settingsPanel">
+            <div style="display: flex; gap: 6px;" id="palette">
+                <div class="color-circle selected" style="background: #111111;" data-color="#111111"></div>
+                <div class="color-circle" style="background: #ffffff;" data-color="#ffffff"></div>
+                <div class="color-circle" style="background: #e74c3c;" data-color="#e74c3c"></div>
+                <div class="color-circle" style="background: #3498db;" data-color="#3498db"></div>
+                <div class="color-circle" style="background: #f1c40f;" data-color="#f1c40f"></div>
+                <div class="color-circle" style="background: #9b59b6;" data-color="#9b59b6"></div>
+            </div>
+            <div class="separator"></div>
+            <input type="range" id="brushSize" min="1" max="50" value="4" title="Розмір пензля">
+        </div>
+
+        <!-- Нижня ліва панель (Дії з доскою / фони) -->
+        <div class="toolbar-bottom-left">
+            <button class="tool-btn" id="bgToggleBtn" title="Змінити колір дошки">🎨</button>
+            <button class="tool-btn" id="clearBtn" title="Очистити все">🗑️</button>
+        </div>
+
+        <!-- Нижня центральна панель інструментів малювання -->
+        <div class="toolbar-bottom-center">
+            <button class="tool-btn active" data-tool="pen" title="Олівець">✏️</button>
+            <button class="tool-btn" data-tool="highlighter" title="Маркер">🖍️</button>
+            <button class="tool-btn" data-tool="eraser" title="Ластик">🧹</button>
+            <div class="separator"></div>
+            <button class="tool-btn" id="colorPickerBtn" title="Колір та товщина">🎨</button>
+            <div class="separator"></div>
+            <button class="tool-btn" id="undoBtn" title="Скасувати">↩️</button>
+            <button class="tool-btn" id="redoBtn" title="Повторити">↪️</button>
+        </div>
+
+        <!-- Нижня права панель (Сторінки) -->
+        <div class="toolbar-bottom-right">
+            <button class="tool-btn" id="prevPageBtn" title="Попередня сторінка">◀️</button>
+            <span class="page-indicator" id="pageIndicator">1</span>
+            <button class="tool-btn" id="nextPageBtn" title="Наступна сторінка">▶️</button>
+            <button class="tool-btn" id="addPageBtn" title="Додати сторінку">➕</button>
+            <button class="tool-btn" id="deletePageBtn" title="Видалити поточну сторінку">❌</button>
+        </div>
+    </div>
+
+    <script>
+        // Годинник у реальному часі
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('clock').textContent = `${hours}:${minutes}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Налаштування Canvas та багатосторінковості
+        const canvas = document.getElementById('paintCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const data = ctx.getImageData(0, 0, canvas.width || window.innerWidth, canvas.height || window.innerHeight);
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            ctx.putImageData(data, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let pages = [document.createElement('canvas')];
+        pages[0].width = window.innerWidth;
+        pages[0].height = window.innerHeight;
+        let currentPage = 0;
+
+        let isDrawing = false;
+        let currentTool = 'pen';
+        let currentColor = '#111111'; // Стандартний колір олівця — чорний
+        let currentSize = 4;
+        
+        let history = [];
+        let redoList = [];
+
+        function saveState() {
+            history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+            redoList = [];
+        }
+
+        // Події миші та дотику
+        canvas.addEventListener('mousedown', startDraw);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDraw);
+        canvas.addEventListener('mouseleave', stopDraw);
+
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); startDraw(e.touches[0]); });
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e.touches[0]); });
+        canvas.addEventListener('touchend', (e) => { stopDraw(); });
+
+        function startDraw(e) {
+            isDrawing = true;
+            ctx.beginPath();
+            ctx.moveTo(e.clientX, e.clientY);
+            saveState();
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            ctx.lineTo(e.clientX, e.clientY);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            if (currentTool === 'eraser') {
+                ctx.globalCompositeOperation = 'destination-out';
+                ctx.lineWidth = currentSize * 3;
+            } else if (currentTool === 'highlighter') {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = currentColor;
+                ctx.globalAlpha = 0.3;
+                ctx.lineWidth = currentSize * 2;
+            } else {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.strokeStyle = currentColor;
+                ctx.globalAlpha = 1.0;
+                ctx.lineWidth = currentSize;
+            }
+            ctx.stroke();
+        }
+
+        function stopDraw() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            ctx.globalAlpha = 1.0;
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        // Кнопки інструментів
+        document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentTool = btn.getAttribute('data-tool');
+                document.getElementById('settingsPanel').classList.remove('show');
+            });
+        });
+
+        // Палітра та налаштування
+        const colorPickerBtn = document.getElementById('colorPickerBtn');
+        const settingsPanel = document.getElementById('settingsPanel');
+        colorPickerBtn.addEventListener('click', () => {
+            settingsPanel.classList.toggle('show');
+        });
+
+        document.querySelectorAll('.color-circle').forEach(circle => {
+            circle.addEventListener('click', () => {
+                document.querySelectorAll('.color-circle').forEach(c => c.classList.remove('selected'));
+                circle.classList.add('selected');
+                currentColor = circle.getAttribute('data-color');
+            });
+        });
+
+        const brushSizeInput = document.getElementById('brushSize');
+        brushSizeInput.addEventListener('input', (e) => {
+            currentSize = e.target.value;
+        });
+
+        // Зміна фону дошки
+        const boardColors = ['#85b565', '#2c3e50', '#ffffff', '#fdf3cf', '#2980b9'];
+        let colorIndex = 0;
+        document.getElementById('bgToggleBtn').addEventListener('click', () => {
+            colorIndex = (colorIndex + 1) % boardColors.length;
+            document.body.style.backgroundColor = boardColors[colorIndex];
+        });
+
+        // Очистити
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            saveState();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        });
+
+        // Скасувати / Повторити
+        document.getElementById('undoBtn').addEventListener('click', () => {
+            if (history.length > 0) {
+                redoList.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+                let lastState = history.pop();
+                ctx.putImageData(lastState, 0, 0);
+            }
+        });
+
+        document.getElementById('redoBtn').addEventListener('click', () => {
+            if (redoList.length > 0) {
+                history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+                let nextState = redoList.pop();
+                ctx.putImageData(nextState, 0, 0);
+            }
+        });
+
+        // Управління сторінками
+        const pageIndicator = document.getElementById('pageIndicator');
+        
+        function updatePageDisplay() {
+            pageIndicator.textContent = currentPage + 1;
+        }
+
+        document.getElementById('addPageBtn').addEventListener('click', () => {
+            pages[currentPage] = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            let newCanvas = document.createElement('canvas');
+            newCanvas.width = window.innerWidth;
+            newCanvas.height = window.innerHeight;
+            pages.push(newCanvas);
+            currentPage = pages.length - 1;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            history = [];
+            redoList = [];
+            updatePageDisplay();
+        });
+
+        document.getElementById('nextPageBtn').addEventListener('click', () => {
+            if (currentPage < pages.length - 1) {
+                pages[currentPage] = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                currentPage++;
+                ctx.putImageData(pages[currentPage], 0, 0);
+                history = [];
+                redoList = [];
+                updatePageDisplay();
+            }
+        });
+
+        document.getElementById('prevPageBtn').addEventListener('click', () => {
+            if (currentPage > 0) {
+                pages[currentPage] = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                currentPage--;
+                ctx.putImageData(pages[currentPage], 0, 0);
+                history = [];
+                redoList = [];
+                updatePageDisplay();
+            }
+        });
+
+        // Видалення сторінки
+        document.getElementById('deletePageBtn').addEventListener('click', () => {
+            if (pages.length > 1) {
+                pages.splice(currentPage, 1);
+                if (currentPage >= pages.length) {
+                    currentPage = pages.length - 1;
+                }
+                ctx.putImageData(pages[currentPage], 0, 0);
+            } else {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            history = [];
+            redoList = [];
+            updatePageDisplay();
+        });
+    </script>
+</body>
+</html>
