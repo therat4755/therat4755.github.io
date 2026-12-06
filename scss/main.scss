@@ -1,0 +1,32 @@
+@use "reset";
+
+body {
+  background: linear-gradient(135deg, #21011d 0%, #4935e8 100%);
+}
+
+.center {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
+.link {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: white;
+}
+
+.link:hover {
+  cursor: wait;
+}
+
+.wrapper {
+  color: white;
+}
+
+.name {
+  font-weight: 700;
+  font-size: 52px;
+}
